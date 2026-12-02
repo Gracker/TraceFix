@@ -137,7 +137,7 @@ The script verifies:
 3. Method-level bytecode instrumentation via `javap`, including normal returns and exception paths.
 4. Edge cases: overloads, synchronized methods, long method names, interface default methods, concrete methods in abstract classes, skipped abstract/native methods, and skipped Kotlin synthetic `$default` methods.
 
-The regression also builds an Android library and a dynamic feature, exercises per-build-type selection and verifies the SDK guard. The plugin build runs JVM tests that load and execute transformed bytecode against a recording Trace stub.
+The release check uses the SDK’s `dexdump` to confirm that both Trace calls survive R8 in the packaged APK. The regression also builds an Android library and a dynamic feature, exercises per-build-type selection and verifies the SDK guard. The plugin build runs JVM tests that load and execute transformed bytecode against a recording Trace stub.
 
 To run the same plugin binary on another consumer toolchain, set `AGP_VERSION` and `GRADLE_BIN` before running the script. Set `COMPILE_SDK` to test another installed SDK. The producer uses the repository wrapper. The defaults are in `gradle.properties`.
 

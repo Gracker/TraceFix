@@ -137,7 +137,7 @@ demo module 默认不会参与 settings，这样日常开发只构建插件本�
 3. 通过 `javap` 做方法级字节码断言，包括普通返回和异常路径。
 4. 边界情况：重载方法、synchronized 方法、长方法名、interface default 方法、abstract class 中的 concrete 方法、跳过 abstract/native 方法、跳过 Kotlin synthetic `$default` 方法。
 
-脚本也构建 Android library 和 dynamic feature，检查构建类型筛选与低 minSdk 分支。插件的 JVM 测试会加载并执行插桩后的类，用 Trace 替身记录调用顺序。
+Release 检查使用 SDK 的 `dexdump` 读取最终 APK，确认 R8 之后的 DEX 里仍有 beginSection 和 endSection 调用。脚本也构建 Android library 和 dynamic feature，检查构建类型筛选与低 minSdk 分支。插件的 JVM 测试会加载并执行插桩后的类，用 Trace 替身记录调用顺序。
 
 验证另一组消费端工具链时，给脚本传入环境变量 `AGP_VERSION` 和 `GRADLE_BIN`。设置 `COMPILE_SDK` 可以测试本机已安装的其他 SDK。插件本身仍用仓库 wrapper 构建，默认版本集中在 `gradle.properties`。
 

@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.artifact.ScopedArtifact
 import com.android.build.api.variant.ScopedArtifacts
 
@@ -34,6 +35,34 @@ abstract class FixtureClassesJar extends Jar {
     @Inject abstract ArchiveOperations getArchives()
 }
 
+abstract class VerifyPackagedTrace extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE) abstract DirectoryProperty getApkDirectory()
+    @InputFile @PathSensitive(PathSensitivity.NONE) abstract RegularFileProperty getDexdump()
+    @Inject abstract ExecOperations getExecutor()
+
+    @TaskAction void verify() {
+        def apks = apkDirectory.asFileTree.matching { include '**/*.apk' }.files
+        if (apks.empty) throw new GradleException("Missing fixture APK in ${apkDirectory.get()}")
+        apks.each { apk ->
+            def dump = new File(temporaryDir, 'dex.txt')
+            dump.withOutputStream { output ->
+                executor.exec {
+                    commandLine dexdump.get().asFile, '-d', apk
+                    standardOutput = output
+                }
+            }
+            def calls = [] as Set
+            dump.eachLine { line ->
+                def match = line =~ /invoke-static(?:\/range)? .*Landroid\/os\/Trace;\.(beginSection|endSection):/
+                if (match.find()) calls.add(match.group(1))
+            }
+            if (!calls.containsAll(['beginSection', 'endSection'])) {
+                throw new GradleException("Missing Trace calls in ${apk.name}: found ${calls}")
+            }
+        }
+    }
+}
+
 ext.exportFixtureClasses = { Project fixture ->
     fixture.androidComponents.onVariants(fixture.androidComponents.selector().all()) { variant ->
         def output = fixture.tasks.register("export${variant.name.capitalize()}FixtureClasses", FixtureClassesJar) {
@@ -43,6 +72,14 @@ ext.exportFixtureClasses = { Project fixture ->
             from(classJars.map { jars -> jars.collect { archives.zipTree(it.asFile) } })
             include '**/*.class'
             duplicatesStrategy = DuplicatesStrategy.FAIL
+        }
+        if (fixture.pluginManager.hasPlugin('com.android.application') && variant.buildType == 'release') {
+            fixture.tasks.register("verify${variant.name.capitalize()}PackagedTrace", VerifyPackagedTrace) {
+                apkDirectory.set(variant.artifacts.get(SingleArtifact.APK.INSTANCE))
+                def exe = System.getProperty('os.name').startsWith('Windows') ? 'dexdump.exe' : 'dexdump'
+                def tool = "build-tools/${fixture.android.buildToolsVersion}/${exe}"
+                dexdump.set(fixture.androidComponents.sdkComponents.sdkDirectory.map { it.file(tool) })
+            }
         }
         variant.artifacts.forScope(ScopedArtifacts.Scope.PROJECT).use(output)
                 .toGet(ScopedArtifact.CLASSES.INSTANCE, { it.classJars }, { it.classDirectories })

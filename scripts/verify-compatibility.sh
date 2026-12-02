@@ -127,11 +127,11 @@ run_check() {
             -PTRACEFIX_ENABLE_DEMOS=true -PTRACEFIX_VERIFY_MODULES=true \
             :fixture-library:exportDebugFixtureClasses :fixture-library:exportReleaseFixtureClasses \
             :fixtureFeature:exportDebugFixtureClasses :fixtureFeature:exportReleaseFixtureClasses \
-            :"${module}":clean \
             :"${module}":assembleDebug \
             :"${module}":assembleRelease \
             :"${module}":exportDebugFixtureClasses \
-            :"${module}":exportReleaseFixtureClasses
+            :"${module}":exportReleaseFixtureClasses \
+            :"${module}":verifyReleasePackagedTrace
         local library="scripts/fixtures/library/build/tracefix-fixtures"
         local feature="scripts/fixtures/feature/build/tracefix-fixtures"
         assert_method_traced "${library}/debug.jar:tracefix.fixture.LibraryProbe" "value()"
@@ -147,11 +147,11 @@ run_check() {
         run_gradle \
             -PTRACEFIX_ENABLE_REMOTE_DEMOS=true \
             -PTRACEFIX_REMOTE_REPO_URL="${REMOTE_REPO_URL:-file://${ROOT_DIR}/build/tracefix-remote-repo}" \
-            :"${module}":clean \
             :"${module}":assembleDebug \
             :"${module}":assembleRelease \
             :"${module}":exportDebugFixtureClasses \
-            :"${module}":exportReleaseFixtureClasses
+            :"${module}":exportReleaseFixtureClasses \
+            :"${module}":verifyReleasePackagedTrace
     else
         echo "ERROR: unknown plugin source '${plugin_source}'"
         exit 1
