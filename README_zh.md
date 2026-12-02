@@ -139,7 +139,7 @@ demo module 默认不会参与 settings，这样日常开发只构建插件本�
 
 脚本也构建 Android library 和 dynamic feature，检查构建类型筛选与低 minSdk 分支。插件的 JVM 测试会加载并执行插桩后的类，用 Trace 替身记录调用顺序。
 
-验证另一组消费端工具链时，给脚本传入环境变量 `AGP_VERSION` 和 `GRADLE_BIN`。设置 `ORG_GRADLE_PROJECT_TRACEFIX_COMPILE_SDK` 可以测试本机已安装的其他 SDK。插件本身仍用仓库 wrapper 构建，默认版本集中在 `gradle.properties`。
+验证另一组消费端工具链时，给脚本传入环境变量 `AGP_VERSION` 和 `GRADLE_BIN`。设置 `COMPILE_SDK` 可以测试本机已安装的其他 SDK。插件本身仍用仓库 wrapper 构建，默认版本集中在 `gradle.properties`。
 
 远端 demo 可以手动这样构建：
 

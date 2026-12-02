@@ -61,5 +61,5 @@ jobs:
         env:
           AGP_VERSION: ${{ matrix.agp }}
           GRADLE_BIN: ${{ matrix.gradle && 'gradle' || './gradlew' }}
-          ORG_GRADLE_PROJECT_TRACEFIX_COMPILE_SDK: ${{ matrix.sdk }}
+          COMPILE_SDK: ${{ matrix.sdk }}
         run: ./scripts/verify-compatibility.sh

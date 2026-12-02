@@ -139,7 +139,7 @@ The script verifies:
 
 The regression also builds an Android library and a dynamic feature, exercises per-build-type selection and verifies the SDK guard. The plugin build runs JVM tests that load and execute transformed bytecode against a recording Trace stub.
 
-To run the same plugin binary on another consumer toolchain, set `AGP_VERSION` and `GRADLE_BIN` before running the script. Set `ORG_GRADLE_PROJECT_TRACEFIX_COMPILE_SDK` to test another installed SDK. The producer uses the repository wrapper. The defaults are in `gradle.properties`.
+To run the same plugin binary on another consumer toolchain, set `AGP_VERSION` and `GRADLE_BIN` before running the script. Set `COMPILE_SDK` to test another installed SDK. The producer uses the repository wrapper. The defaults are in `gradle.properties`.
 
 Remote demo modules can be built manually with:
 

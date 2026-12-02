@@ -10,6 +10,9 @@ gradle_args=(--no-daemon)
 if [[ -n "${AGP_VERSION:-}" ]]; then
     gradle_args+=("-PTRACEFIX_AGP_VERSION=${AGP_VERSION}")
 fi
+if [[ -n "${COMPILE_SDK:-}" ]]; then
+    gradle_args+=("-PTRACEFIX_COMPILE_SDK=${COMPILE_SDK}")
+fi
 if [[ -n "${REMOTE_PLUGIN_VERSION:-}" ]]; then
     gradle_args+=("-PTRACEFIX_VERSION_REMOTE=${REMOTE_PLUGIN_VERSION}")
 fi

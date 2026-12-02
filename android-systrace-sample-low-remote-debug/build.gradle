@@ -4,7 +4,10 @@ buildscript {
 
     repositories {
         if (remoteRepoUrl != null && remoteRepoUrl.toString().trim()) {
-            maven { url = uri(remoteRepoUrl.toString()) }
+            exclusiveContent {
+                forRepository { maven { url = uri(remoteRepoUrl.toString()) } }
+                filter { includeModule("io.github.gracker", "TraceFix") }
+            }
         }
         google()
         mavenCentral()

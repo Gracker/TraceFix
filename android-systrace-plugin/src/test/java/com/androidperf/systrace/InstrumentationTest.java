@@ -48,6 +48,7 @@ public class InstrumentationTest {
 
     @Before public void resetTrace() {
         Trace.events.clear();
+        Trace.openFailure = null;
         Trace.closeFailure = null;
         Build.VERSION.SDK_INT = 37;
     }
@@ -125,6 +126,14 @@ public class InstrumentationTest {
         assertEquals(4, Trace.events.size());
         assertEquals("end", Trace.events.get(1));
         assertEquals("end", Trace.events.get(3));
+
+        Trace.events.clear();
+        Trace.openFailure = new IllegalStateException();
+        for (boolean path : new boolean[]{true, false}) {
+            assertSame(Trace.openFailure, assertThrows(InvocationTargetException.class,
+                    () -> ctor.newInstance(path)).getCause());
+        }
+        assertTrue(Trace.events.isEmpty());
     }
 
     @Test public void selectionRespectsFlavorsPrefixesAndGeneratedClasses() {
@@ -138,6 +147,7 @@ public class InstrumentationTest {
         assertTrue(filter.isNeedTraceClassName("com.app.Road"));
         assertFalse(filter.isNeedTraceClassName("com/app/R$layout"));
         assertFalse(filter.isNeedTraceClass("com/app/BuildConfig.class"));
+        assertTrue(filter.isNeedTraceClass("Other.class"));
         assertFalse(filter.isNeedTraceClassName("com.app.skip.One"));
         assertFalse(filter.isNeedTraceClassName("com.apple.One"));
     }

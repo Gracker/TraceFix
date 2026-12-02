@@ -27,8 +27,8 @@ public class TraceBuildConfig {
         if (fileName == null || !fileName.endsWith(".class")) {
             return false;
         }
-        String simpleName = fileName.substring(0, fileName.length() - ".class".length());
-        return isNeedTraceClassName(simpleName);
+        String name = fileName.substring(0, fileName.length() - ".class".length()).replace('/', '.');
+        return !isGeneratedSimpleClassName(name.substring(name.lastIndexOf('.') + 1));
     }
 
     /**
