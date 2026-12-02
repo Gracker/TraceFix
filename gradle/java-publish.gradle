@@ -52,13 +52,10 @@ def readFlag = { List<String> propertyKeys, List<String> envKeys = [] ->
     return value != null && value.toBoolean()
 }
 
-def releaseVersion = (project.findProperty("TRACEFIX_VERSION")
-        ?: project.findProperty("libraryVersion")
-        ?: "0.0.6").toString()
-def debugVersion = (project.findProperty("TRACEFIX_VERSION_DEBUG")
-        ?: releaseVersion).toString()
-def publishGroupId = (project.findProperty("publishedGroupId") ?: "io.github.gracker").toString()
-def publishArtifactId = (project.findProperty("artifact") ?: project.name).toString()
+def releaseVersion = project.property("TRACEFIX_VERSION").toString()
+def debugVersion = (project.findProperty("TRACEFIX_VERSION_DEBUG") ?: "${releaseVersion}-local").toString()
+def publishGroupId = project.property("publishedGroupId").toString()
+def publishArtifactId = project.property("artifact").toString()
 
 def ossrhUsername = readSecret(
         ["ossrhUsername", "mavenCentralUsername", "sonatypeUsername"],
@@ -88,7 +85,7 @@ def centralStagingApiBaseUrl = ((project.findProperty("TRACEFIX_CENTRAL_STAGING_
 def centralSnapshotsRepoUrl = (project.findProperty("TRACEFIX_CENTRAL_SNAPSHOTS_URL")
         ?: "https://central.sonatype.com/repository/maven-snapshots/").toString()
 def centralNamespace = readSecret(
-        ["TRACEFIX_CENTRAL_NAMESPACE", "centralNamespace", "namespace", "publishedGroupId"],
+        ["TRACEFIX_CENTRAL_NAMESPACE", "centralNamespace", "namespace"],
         ["TRACEFIX_CENTRAL_NAMESPACE", "CENTRAL_NAMESPACE"]
 ) ?: publishGroupId
 def centralPublishingType = (readSecret(
@@ -100,15 +97,15 @@ def centralSkipFinalize = readFlag(
         ["TRACEFIX_CENTRAL_SKIP_FINALIZE"]
 )
 
-def pomLibraryName = (project.findProperty("libraryName") ?: "TraceFix").toString()
-def pomDescription = (project.findProperty("libraryDescription") ?: "Auto add Systrace tag while building apk").toString()
-def pomSiteUrl = (project.findProperty("siteUrl") ?: "https://github.com/Gracker/TraceFix").toString()
-def pomGitUrl = (project.findProperty("gitUrl") ?: "https://github.com/Gracker/TraceFix.git").toString()
-def pomLicenseName = (project.findProperty("licenseName") ?: "The Apache Software License, Version 2.0").toString()
-def pomLicenseUrl = (project.findProperty("licenseUrl") ?: "http://www.apache.org/licenses/LICENSE-2.0.txt").toString()
-def pomDeveloperId = (project.findProperty("developerId") ?: "TraceFix").toString()
-def pomDeveloperName = (project.findProperty("developerName") ?: "TraceFix").toString()
-def pomDeveloperEmail = (project.findProperty("developerEmail") ?: "tracefix@example.com").toString()
+def pomLibraryName = project.property("libraryName").toString()
+def pomDescription = project.property("libraryDescription").toString()
+def pomSiteUrl = project.property("siteUrl").toString()
+def pomGitUrl = project.property("gitUrl").toString()
+def pomLicenseName = project.property("licenseName").toString()
+def pomLicenseUrl = project.property("licenseUrl").toString()
+def pomDeveloperId = project.property("developerId").toString()
+def pomDeveloperName = project.property("developerName").toString()
+def pomDeveloperEmail = project.property("developerEmail").toString()
 
 def configurePomMetadata = { MavenPublication publication ->
     publication.pom {
@@ -178,34 +175,25 @@ publishing {
     }
 }
 
-def isCentralReleaseTask = {
-    gradle.startParameter.taskNames.any { taskName ->
-        String normalized = taskName.toLowerCase()
-        normalized.contains("sonatype")
-                || normalized.contains("central")
-                || normalized.endsWith("publishreleasetosonatype")
-                || normalized.endsWith("publishreleasetocentral")
-    }
-}
+def centralReleaseTask = "publishTraceFixReleasePublicationToSonatypeRepository"
+def publishingToCentral = { gradle.taskGraph.hasTask("${project.path}:${centralReleaseTask}") }
 
 signing {
-    required = {
-        isCentralReleaseTask()
-    }
-    if (isCentralReleaseTask()) {
-        if (hasInMemorySigning) {
-            if (signingKeyId) {
-                useInMemoryPgpKeys(signingKeyId.toString(), signingKey.toString(), signingPassword)
-            } else {
-                useInMemoryPgpKeys(signingKey.toString(), signingPassword)
-            }
-        } else if (useGpgCmdSigning) {
-            useGpgCmd()
+    required = publishingToCentral
+    if (hasInMemorySigning) {
+        if (signingKeyId) {
+            useInMemoryPgpKeys(signingKeyId, signingKey, signingPassword)
         } else {
-            logger.lifecycle("Using legacy Gradle signing properties (signing.keyId/signing.password/signing.secretKeyRingFile).")
+            useInMemoryPgpKeys(signingKey, signingPassword)
         }
-        sign publishing.publications.traceFixRelease
+    } else if (useGpgCmdSigning) {
+        useGpgCmd()
+    } else if (hasLegacySecretKeyRingSigning) {
+        project.ext.set("signing.secretKeyRingFile", signingSecretKeyRingFile)
+        project.ext.set("signing.password", signingPassword)
+        if (signingKeyId) project.ext.set("signing.keyId", signingKeyId)
     }
+    sign publishing.publications.traceFixRelease
 }
 
 tasks.register("verifyReleasePublishConfig") {
@@ -232,19 +220,17 @@ tasks.register("verifyReleasePublishConfig") {
     }
 }
 
-tasks.withType(PublishToMavenRepository).configureEach { publishTask ->
-    if (publishTask.name == "publishTraceFixReleasePublicationToSonatypeRepository") {
-        publishTask.dependsOn("verifyReleasePublishConfig")
+tasks.withType(PublishToMavenRepository).configureEach {
+    if (name == centralReleaseTask) {
+        dependsOn("verifyReleasePublishConfig")
+    } else if (name == "publishTraceFixLocalPublicationToSonatypeRepository") {
+        enabled = false
     }
 }
 
-tasks.matching { it.name == "signTraceFixReleasePublication" }.configureEach { signTask ->
-    signTask.onlyIf {
-        isCentralReleaseTask()
-    }
-    if (isCentralReleaseTask()) {
-        signTask.dependsOn("verifyReleasePublishConfig")
-    }
+tasks.named("signTraceFixReleasePublication") {
+    onlyIf { publishingToCentral() }
+    mustRunAfter("verifyReleasePublishConfig")
 }
 
 tasks.register("buildAndPublishToLocalMaven") {

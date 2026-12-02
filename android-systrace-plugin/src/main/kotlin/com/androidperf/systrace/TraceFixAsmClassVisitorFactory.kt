@@ -5,7 +5,6 @@ import com.android.build.api.instrumentation.ClassContext
 import com.android.build.api.instrumentation.ClassData
 import com.androidperf.systrace.tools.TraceBuildConfig
 import org.objectweb.asm.ClassVisitor
-import org.objectweb.asm.Opcodes
 
 abstract class TraceFixAsmClassVisitorFactory :
     AsmClassVisitorFactory<TraceFixInstrumentationParameters> {
@@ -16,21 +15,20 @@ abstract class TraceFixAsmClassVisitorFactory :
     ): ClassVisitor {
         val traceFixParameters = parameters.get()
         return TraceFixMethodTracer(
-            Opcodes.ASM9,
+            instrumentationContext.apiVersion.get(),
             nextClassVisitor,
             traceFixParameters.traceConstructors.get(),
             traceFixParameters.traceClassInitializers.get(),
             traceFixParameters.traceSyntheticMethods.get(),
-            traceFixParameters.traceBridgeMethods.get()
+            traceFixParameters.traceBridgeMethods.get(),
+            traceFixParameters.guardTraceApi.get()
         )
     }
 
     override fun isInstrumentable(classData: ClassData): Boolean {
-        val traceFixParameters = parameters.get()
-        val buildConfig = TraceBuildConfig(
-            traceFixParameters.includedClassPrefixes.get(),
-            traceFixParameters.excludedClassPrefixes.get()
+        val config = parameters.get()
+        return TraceBuildConfig.matchesClassName(
+            classData.className, config.includedClassPrefixes.get(), config.excludedClassPrefixes.get()
         )
-        return buildConfig.isNeedTraceClassName(classData.className)
     }
 }

@@ -1,14 +1,30 @@
 name: Android 17 Compatibility CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [ master ]
+    branches: [ main, master ]
   pull_request:
-    branches: [ master ]
+    branches: [ main, master ]
 
 jobs:
   android17-compatibility:
+    name: TraceFix / ${{ matrix.label }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Android 17 baseline
+            platform: android-37.0
+            sdk: 37
+            agp: ''
+            gradle: ''
+          - label: AGP 9.2 consumer
+            platform: android-36
+            sdk: 36
+            agp: 9.2.1
+            gradle: 9.4.1
 
     steps:
       - uses: actions/checkout@v6.0.3
@@ -25,8 +41,15 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android 17 SDK
-        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Install fixture SDK
+        run: sdkmanager "platforms;${{ matrix.platform }}" "build-tools;37.0.0"
+
+      - name: Set up consumer Gradle
+        if: matrix.gradle != ''
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: ${{ matrix.gradle }}
+          cache-disabled: true
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew scripts/verify-compatibility.sh
@@ -34,5 +57,9 @@ jobs:
       - name: Build plugin
         run: ./gradlew :android-systrace-plugin:build --no-daemon
 
-      - name: Run Android 17 trace regression
+      - name: Verify plugin consumers
+        env:
+          AGP_VERSION: ${{ matrix.agp }}
+          GRADLE_BIN: ${{ matrix.gradle && 'gradle' || './gradlew' }}
+          ORG_GRADLE_PROJECT_TRACEFIX_COMPILE_SDK: ${{ matrix.sdk }}
         run: ./scripts/verify-compatibility.sh

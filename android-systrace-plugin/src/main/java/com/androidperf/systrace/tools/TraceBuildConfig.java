@@ -28,7 +28,7 @@ public class TraceBuildConfig {
             return false;
         }
         String simpleName = fileName.substring(0, fileName.length() - ".class".length());
-        return !isGeneratedSimpleClassName(simpleName);
+        return isNeedTraceClassName(simpleName);
     }
 
     /**
@@ -38,7 +38,12 @@ public class TraceBuildConfig {
      * @return isNeed
      */
     public boolean isNeedTraceClassName(String className) {
-        if (className == null || className.length() == 0) {
+        return matchesClassName(className, includedClassPrefixes, excludedClassPrefixes);
+    }
+
+    public static boolean matchesClassName(String className, List<String> includedClassPrefixes,
+                                           List<String> excludedClassPrefixes) {
+        if (className == null || className.isEmpty()) {
             return false;
         }
         String normalizedClassName = className.replace('/', '.');
@@ -46,7 +51,7 @@ public class TraceBuildConfig {
         String simpleClassName = separatorIndex >= 0
                 ? normalizedClassName.substring(separatorIndex + 1)
                 : normalizedClassName;
-        if (!isNeedTraceClass(simpleClassName + ".class")) {
+        if (isGeneratedSimpleClassName(simpleClassName)) {
             return false;
         }
         if (!includedClassPrefixes.isEmpty() && !startsWithAny(normalizedClassName, includedClassPrefixes)) {
@@ -63,7 +68,7 @@ public class TraceBuildConfig {
                 || "BuildConfig".equals(simpleClassName);
     }
 
-    private static List<String> normalizePrefixes(List<String> prefixes) {
+    public static List<String> normalizePrefixes(List<String> prefixes) {
         if (prefixes == null || prefixes.isEmpty()) {
             return Collections.emptyList();
         }

@@ -33,3 +33,5 @@ mvn-clone
 *.rar
 *.tar.gz
 *.war
+
+/scripts/fixtures/*/build/

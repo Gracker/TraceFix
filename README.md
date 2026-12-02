@@ -30,7 +30,7 @@ TraceFix `0.2.x` targets the Android 17 / API 37 code base:
 
 | Component | Version |
 | --- | --- |
-| Artifact | `io.github.gracker:TraceFix:0.2.0` |
+| Artifact | `io.github.gracker:TraceFix:0.2.1` |
 | Android Gradle Plugin | `9.1.1` |
 | Gradle | `9.3.1` |
 | Compile SDK / Target SDK | `37` |
@@ -48,10 +48,12 @@ The `0.1.x` line was the legacy AGP 7.4/8.3 compatibility line. Use `0.2.x` for 
 
 ## Remote Plugin
 
-Maven Central artifact:
+Version 0.2.1 is available as a Maven repository ZIP on the [GitHub release](https://github.com/Gracker/TraceFix/releases/tag/v0.2.1). Unzip it and add `maven { url = uri('/path/to/extracted/repo') }` inside `buildscript.repositories`, alongside Google and Maven Central. Use the directory containing `io/` as the repository root. Central publication status is visible in the [artifact index](https://repo.maven.apache.org/maven2/io/github/gracker/TraceFix/).
+
+Gradle coordinate:
 
 ```groovy
-classpath("io.github.gracker:TraceFix:0.2.0")
+classpath("io.github.gracker:TraceFix:0.2.1")
 ```
 
 Example module or root `build.gradle`:
@@ -63,7 +65,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("io.github.gracker:TraceFix:0.2.0")
+        classpath("io.github.gracker:TraceFix:0.2.1")
     }
 }
 
@@ -80,6 +82,8 @@ traceFix {
     // Empty include lists mean "all"; excludes win over includes.
     includedVariants = []
     excludedVariants = []
+    includedBuildTypes = []
+    excludedBuildTypes = []
     includedClassPrefixes = []
     excludedClassPrefixes = [
         'com.example.generated.'
@@ -94,6 +98,10 @@ traceFix {
 
 TraceFix skips abstract and native methods because they have no instrumentable method body. Synthetic and bridge methods are skipped by default to avoid adding noisy sections for compiler-generated methods; enable them only when you intentionally want compiler-generated code in traces.
 
+TraceFix instruments each module's project classes. Apply it to each application, Android library or dynamic feature you want to trace. A build type such as `debug` selects every matching product flavor. An enabled variant must match both configured include lists and pass both exclusions. Class prefixes accept dots or slashes. To match a package, include its trailing separator. Bridge methods have their own switch, including bridges marked synthetic.
+
+Constructors open a section after their delegated constructor returns. For variants with minSdk below 18, generated code checks the device API before calling Trace. Variants targeting minSdk 18 or higher use direct calls.
+
 Section names are readable method names with a stable hash suffix, capped to Android's 127 UTF-16 code-unit trace section limit.
 
 ## Local Plugin
@@ -101,7 +109,7 @@ Section names are readable method names with a stable hash suffix, capped to And
 Publish the plugin to local Maven:
 
 ```bash
-./gradlew :android-systrace-plugin:publishToMavenLocal
+./gradlew :android-systrace-plugin:publishTraceFixLocalPublicationToMavenLocal
 ```
 
 Build local demo modules with:
@@ -129,11 +137,14 @@ The script verifies:
 3. Method-level bytecode instrumentation via `javap`, including normal returns and exception paths.
 4. Edge cases: overloads, synchronized methods, long method names, interface default methods, concrete methods in abstract classes, skipped abstract/native methods, and skipped Kotlin synthetic `$default` methods.
 
+The regression also builds an Android library and a dynamic feature, exercises per-build-type selection and verifies the SDK guard. The plugin build runs JVM tests that load and execute transformed bytecode against a recording Trace stub.
+
+To run the same plugin binary on another consumer toolchain, set `AGP_VERSION` and `GRADLE_BIN` before running the script. Set `ORG_GRADLE_PROJECT_TRACEFIX_COMPILE_SDK` to test another installed SDK. The producer uses the repository wrapper. The defaults are in `gradle.properties`.
+
 Remote demo modules can be built manually with:
 
 ```bash
 ./gradlew -PTRACEFIX_ENABLE_REMOTE_DEMOS=true \
-  -PTRACEFIX_VERSION_REMOTE=0.2.0-local \
   -PTRACEFIX_REMOTE_REPO_URL=file://$PWD/build/tracefix-remote-repo \
   :android-systrace-sample-remote-debug:assembleDebug \
   :android-systrace-sample-remote-debug:assembleRelease
@@ -141,7 +152,7 @@ Remote demo modules can be built manually with:
 
 ## Publish To Maven Central
 
-Maintainers can publish from GitHub Actions by opening the `Publish TraceFix` workflow and running it on `master`. Configure these repository secrets first:
+Maintainers can publish from GitHub Actions by opening the `Publish TraceFix` workflow and running it on the verified release commit’s branch. Configure these repository secrets first:
 
 | Secret | Required | Notes |
 | --- | --- | --- |
@@ -217,5 +228,5 @@ Compatibility alias:
 After publishing, verify Maven Central:
 
 ```bash
-curl -I https://repo1.maven.org/maven2/io/github/gracker/TraceFix/0.2.0/TraceFix-0.2.0.pom
+curl -I https://repo1.maven.org/maven2/io/github/gracker/TraceFix/0.2.1/TraceFix-0.2.1.pom
 ```

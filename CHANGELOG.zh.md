@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.2.1 - 2026-12-03
+
+- 按构建类型筛选不同 flavor 的变体，独立控制 bridge 方法。
+- 插桩使用 AGP 提供的 ASM API 和变体 minSdk。处理多分支构造器，并在应用异常处理器之外关闭 section。
+- 增加 JVM 字节码执行回归，通过 AGP 产物接口验证应用、Android library 和 dynamic feature。
+- Kotlin 样例直接消费 release 坐标，发布元数据中的许可证与仓库 MIT 许可证对齐。
+
 ## 0.2.0 - 2026-06-05
 
 ### Android 17

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 - 2026-12-03
+
+- Select flavored variants by build type and control bridge methods independently of other synthetic methods.
+- Honor AGP’s ASM API and the variant minSdk. Protect constructor branches and close sections outside application exception handlers.
+- Exercise transformed bytecode on the JVM and verify app, library and dynamic-feature classes using AGP’s artifact API.
+- Build the release coordinate for the Kotlin fixture and align published license metadata with the repository MIT license.
+
 ## 0.2.0 - 2026-06-05
 
 ### Android 17

@@ -1,0 +1,6 @@
+<manifest xmlns:dist="http://schemas.android.com/apk/distribution">
+    <dist:module dist:instant="false">
+        <dist:delivery><dist:install-time /></dist:delivery>
+        <dist:fusing dist:include="true" />
+    </dist:module>
+</manifest>

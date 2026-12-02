@@ -30,7 +30,7 @@ TraceFix `0.2.x` 面向 Android 17 / API 37 code base：
 
 | 组件 | 版本 |
 | --- | --- |
-| Artifact | `io.github.gracker:TraceFix:0.2.0` |
+| Artifact | `io.github.gracker:TraceFix:0.2.1` |
 | Android Gradle Plugin | `9.1.1` |
 | Gradle | `9.3.1` |
 | Compile SDK / Target SDK | `37` |
@@ -48,10 +48,12 @@ TraceFix `0.2.x` 面向 Android 17 / API 37 code base：
 
 ## 远程插件用法
 
-Maven Central artifact：
+0.2.1 的 [GitHub Release](https://github.com/Gracker/TraceFix/releases/tag/v0.2.1) 提供 Maven 仓库 ZIP。解压后，把含有 `io/` 的目录加入 `buildscript.repositories`，例如 `maven { url = uri('/path/to/extracted/repo') }`，同时保留 Google 和 Maven Central 供依赖解析。Central 的公开版本可查 [仓库索引](https://repo.maven.apache.org/maven2/io/github/gracker/TraceFix/)。
+
+Gradle 坐标：
 
 ```groovy
-classpath("io.github.gracker:TraceFix:0.2.0")
+classpath("io.github.gracker:TraceFix:0.2.1")
 ```
 
 module 或 root `build.gradle` 示例：
@@ -63,7 +65,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("io.github.gracker:TraceFix:0.2.0")
+        classpath("io.github.gracker:TraceFix:0.2.1")
     }
 }
 
@@ -80,6 +82,8 @@ traceFix {
     // include 为空表示全部启用；exclude 优先级高于 include。
     includedVariants = []
     excludedVariants = []
+    includedBuildTypes = []
+    excludedBuildTypes = []
     includedClassPrefixes = []
     excludedClassPrefixes = [
         'com.example.generated.'
@@ -94,6 +98,10 @@ traceFix {
 
 TraceFix 会跳过 abstract/native 方法，因为它们没有可插桩的方法体。synthetic/bridge 方法默认跳过，避免把编译器生成的方法大量写进 trace；只有明确需要观察编译器生成代码时再打开。
 
+插件按模块处理项目自身的类。需要追踪哪个 application、Android library 或 dynamic feature，就在哪个模块应用插件。`includedBuildTypes = ['debug']` 可以覆盖不同 flavor 的 debug 变体。构建类型和完整变体名的 include 同时生效，命中任一 exclude 就跳过。类前缀接受点号和斜线，匹配整个包时请保留末尾分隔符。带 synthetic 标记的 bridge 方法也由 `traceBridgeMethods` 单独控制。
+
+构造器从委托构造器成功返回后开始记录。minSdk 低于 18 的变体会在运行时检查设备 API，minSdk 达到 18 的变体直接调用 Trace。
+
 section 名称保留可读的类名/方法名，并追加稳定 hash 后缀，同时限制在 Android trace section 的 127 个 UTF-16 code unit 上限内。
 
 ## 本地插件用法
@@ -101,7 +109,7 @@ section 名称保留可读的类名/方法名，并追加稳定 hash 后缀，�
 先发布到本地 Maven：
 
 ```bash
-./gradlew :android-systrace-plugin:publishToMavenLocal
+./gradlew :android-systrace-plugin:publishTraceFixLocalPublicationToMavenLocal
 ```
 
 构建本地 demo：
@@ -129,11 +137,14 @@ demo module 默认不会参与 settings，这样日常开发只构建插件本�
 3. 通过 `javap` 做方法级字节码断言，包括普通返回和异常路径。
 4. 边界情况：重载方法、synchronized 方法、长方法名、interface default 方法、abstract class 中的 concrete 方法、跳过 abstract/native 方法、跳过 Kotlin synthetic `$default` 方法。
 
+脚本也构建 Android library 和 dynamic feature，检查构建类型筛选与低 minSdk 分支。插件的 JVM 测试会加载并执行插桩后的类，用 Trace 替身记录调用顺序。
+
+验证另一组消费端工具链时，给脚本传入环境变量 `AGP_VERSION` 和 `GRADLE_BIN`。设置 `ORG_GRADLE_PROJECT_TRACEFIX_COMPILE_SDK` 可以测试本机已安装的其他 SDK。插件本身仍用仓库 wrapper 构建，默认版本集中在 `gradle.properties`。
+
 远端 demo 可以手动这样构建：
 
 ```bash
 ./gradlew -PTRACEFIX_ENABLE_REMOTE_DEMOS=true \
-  -PTRACEFIX_VERSION_REMOTE=0.2.0-local \
   -PTRACEFIX_REMOTE_REPO_URL=file://$PWD/build/tracefix-remote-repo \
   :android-systrace-sample-remote-debug:assembleDebug \
   :android-systrace-sample-remote-debug:assembleRelease
@@ -141,7 +152,7 @@ demo module 默认不会参与 settings，这样日常开发只构建插件本�
 
 ## 发布到 Maven Central
 
-维护者可以在 GitHub Actions 里打开 `Publish TraceFix` workflow，并在 `master` 上手动运行发布。先配置这些 repository secrets：
+维护者可以在 GitHub Actions 里打开 `Publish TraceFix` workflow，选择包含已验证发布提交的分支并手动运行。先配置这些 repository secrets：
 
 | Secret | 必需 | 说明 |
 | --- | --- | --- |
@@ -217,5 +228,5 @@ useGpgCmd=true
 发布后验证 Maven Central：
 
 ```bash
-curl -I https://repo1.maven.org/maven2/io/github/gracker/TraceFix/0.2.0/TraceFix-0.2.0.pom
+curl -I https://repo1.maven.org/maven2/io/github/gracker/TraceFix/0.2.1/TraceFix-0.2.1.pom
 ```

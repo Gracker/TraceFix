@@ -7,6 +7,9 @@ import org.gradle.api.tasks.Input
 
 abstract class TraceFixInstrumentationParameters : InstrumentationParameters {
     @get:Input
+    abstract val guardTraceApi: Property<Boolean>
+
+    @get:Input
     abstract val includedClassPrefixes: ListProperty<String>
 
     @get:Input

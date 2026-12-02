@@ -1,46 +1,20 @@
-apply plugin: 'groovy'
 apply plugin: 'kotlin'
 
-def agpApiVersion = rootProject.findProperty("TRACEFIX_AGP_API_VERSION")
-if (agpApiVersion == null) {
-    agpApiVersion = rootProject.findProperty("TRACEFIX_AGP_VERSION")
-}
-if (agpApiVersion == null) {
-    agpApiVersion = "9.1.1"
-}
-
 dependencies {
-    implementation gradleApi()
-    implementation localGroovy()
-    compileOnly "com.android.tools.build:gradle-api:${agpApiVersion}"
-    implementation "org.ow2.asm:asm:9.7"
+    compileOnly gradleApi()
+    compileOnly "com.android.tools.build:gradle-api:${findProperty('TRACEFIX_AGP_API_VERSION') ?: TRACEFIX_AGP_VERSION}"
     implementation "org.ow2.asm:asm-commons:9.7"
+    testImplementation "junit:junit:4.13.2"
 }
 
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-        mavenLocal()
-    }
-    dependencies {
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${rootProject.findProperty("TRACEFIX_KOTLIN_VERSION") ?: "2.3.21"}"
-    }
-}
-
-repositories {
-    mavenLocal()
-    google()
-    mavenCentral()
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
 ext {
-    bintrayName = 'TraceFix'                //bintray用户名
-    artifact = bintrayName
+    artifact = 'TraceFix'
     libraryName = 'TraceFix'
-    libraryDescription = 'Auto add Systrace tag while building apk'
-    libraryVersion = (rootProject.findProperty("TRACEFIX_VERSION") ?: '0.2.0').toString()
+    libraryDescription = 'Add Android system trace sections to project methods at build time'
 }
 
-
-apply from: '../gradle/java-publish.gradle'  // For local publish
+apply from: '../gradle/java-publish.gradle'

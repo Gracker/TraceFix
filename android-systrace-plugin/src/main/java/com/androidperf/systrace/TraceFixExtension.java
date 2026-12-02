@@ -8,6 +8,8 @@ public class TraceFixExtension {
     public boolean enabled = true;
     public List<String> includedVariants = new ArrayList<>();
     public List<String> excludedVariants = new ArrayList<>();
+    public List<String> includedBuildTypes = new ArrayList<>();
+    public List<String> excludedBuildTypes = new ArrayList<>();
     public List<String> includedClassPrefixes = new ArrayList<>();
     public List<String> excludedClassPrefixes = new ArrayList<>();
     public boolean traceConstructors = true;
@@ -16,20 +18,26 @@ public class TraceFixExtension {
     public boolean traceBridgeMethods = false;
 
     public boolean isVariantEnabled(String variantName) {
-        if (!enabled) {
-            return false;
-        }
-        String normalizedVariant = normalize(variantName);
-        if (!includedVariants.isEmpty() && !containsVariant(includedVariants, normalizedVariant)) {
-            return false;
-        }
-        return !containsVariant(excludedVariants, normalizedVariant);
+        return isVariantEnabled(variantName, null);
     }
 
-    private static boolean containsVariant(List<String> variants, String normalizedVariant) {
-        for (String variant : variants) {
-            if (normalize(variant).equals(normalizedVariant)) {
-                return true;
+    public boolean isVariantEnabled(String variantName, String buildType) {
+        return enabled && matches(includedVariants, excludedVariants, variantName)
+                && matches(includedBuildTypes, excludedBuildTypes, buildType);
+    }
+
+    private static boolean matches(List<String> includes, List<String> excludes, String value) {
+        String normalized = normalize(value);
+        return (includes == null || includes.isEmpty() || contains(includes, normalized))
+                && !contains(excludes, normalized);
+    }
+
+    private static boolean contains(List<String> values, String normalized) {
+        if (values != null && !normalized.isEmpty()) {
+            for (String value : values) {
+                if (normalize(value).equals(normalized)) {
+                    return true;
+                }
             }
         }
         return false;

@@ -1,0 +1,21 @@
+buildscript {
+    repositories { mavenLocal(); mavenCentral(); google() }
+    dependencies {
+        def version = project.findProperty('TRACEFIX_VERSION_DEBUG') ?: "${TRACEFIX_VERSION}-local"
+        classpath("io.github.gracker:TraceFix:${version}") { changing = true }
+    }
+}
+
+// Exercise applying TraceFix before the Android plugin as well.
+apply plugin: 'auto-add-systrace'
+apply plugin: 'com.android.dynamic-feature'
+
+android {
+    namespace = 'tracefix.fixture.feature'
+    compileSdk = TRACEFIX_COMPILE_SDK.toInteger()
+    defaultConfig.minSdk = (findProperty('TRACEFIX_MIN_SDK') ?: '23').toInteger()
+}
+
+dependencies { implementation project(':android-systrace-sample-high-local-debug') }
+
+rootProject.exportFixtureClasses(project)

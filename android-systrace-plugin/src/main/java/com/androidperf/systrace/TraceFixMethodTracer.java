@@ -8,7 +8,12 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.commons.AdviceAdapter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class TraceFixMethodTracer extends ClassVisitor {
+    static final int TRACE_API_LEVEL = 18;
+    private final boolean guardTraceApi;
     private final int asmApi;
     private final boolean traceConstructors;
     private final boolean traceClassInitializers;
@@ -27,7 +32,13 @@ public class TraceFixMethodTracer extends ClassVisitor {
             boolean traceClassInitializers,
             boolean traceSyntheticMethods,
             boolean traceBridgeMethods) {
+        this(api, cv, traceConstructors, traceClassInitializers, traceSyntheticMethods, traceBridgeMethods, false);
+    }
+
+    TraceFixMethodTracer(int api, ClassVisitor cv, boolean traceConstructors, boolean traceClassInitializers,
+                         boolean traceSyntheticMethods, boolean traceBridgeMethods, boolean guardTraceApi) {
         super(api, cv);
+        this.guardTraceApi = guardTraceApi;
         this.asmApi = api;
         this.traceConstructors = traceConstructors;
         this.traceClassInitializers = traceClassInitializers;
@@ -50,59 +61,121 @@ public class TraceFixMethodTracer extends ClassVisitor {
             String signature,
             String[] exceptions) {
         MethodVisitor methodVisitor = cv.visitMethod(access, name, desc, signature, exceptions);
-        if (!shouldTraceMethod(access, name)) {
+        if (methodVisitor == null || !shouldTraceMethod(access, name)) {
             return methodVisitor;
         }
         return new AdviceAdapter(asmApi, methodVisitor, access, name, desc) {
-            private final Label traceStart = new Label();
-            private final Label traceEnd = new Label();
-            private boolean traceOpened = false;
+            private final Label handler = new Label();
+            private final List<Label> returns = new ArrayList<>();
+            private final boolean constructor = "<init>".equals(name);
+            private int returnOpcode;
+            private Label protectedStart;
+            private boolean hasProtectedCode;
 
             @Override
             protected void onMethodEnter() {
-                mv.visitLdcInsn(buildSectionName(className, name, desc));
-                mv.visitMethodInsn(INVOKESTATIC, Constants.DEFAULT_TRACE_METHOD_BEAT_CLASS,
-                        Constants.DEFAULT_TRACE_METHOD_BEAT_BEGIN,
-                        "(Ljava/lang/String;)V", false);
-                traceOpened = true;
-                visitLabel(traceStart);
+                emitTraceCall(true);
+                startProtection();
+            }
+
+            private void startProtection() {
+                protectedStart = new Label();
+                mv.visitLabel(protectedStart);
+            }
+
+            private void finishProtection() {
+                if (protectedStart != null) {
+                    Label end = new Label();
+                    mv.visitLabel(end);
+                    mv.visitTryCatchBlock(protectedStart, end, handler, null);
+                    hasProtectedCode = true;
+                    protectedStart = null;
+                }
             }
 
             @Override
-            protected void onMethodExit(int opcode) {
-                if (!traceOpened || opcode == ATHROW) {
-                    return;
+            public void visitFrame(int type, int numLocal, Object[] local, int numStack, Object[] stack) {
+                super.visitFrame(type, numLocal, local, numStack, stack);
+                // AGP supplies expanded frames. A constructor may initialize this on
+                // different branches. Its pre-super blocks must never enter our handler.
+                if (constructor && type == F_NEW) {
+                    if (containsUninitializedThis(local, numLocal) || containsUninitializedThis(stack, numStack)) {
+                        finishProtection();
+                    } else if (protectedStart == null) {
+                        startProtection();
+                    }
                 }
-                mv.visitMethodInsn(INVOKESTATIC, Constants.DEFAULT_TRACE_METHOD_BEAT_CLASS,
-                        Constants.DEFAULT_TRACE_METHOD_BEAT_END,
-                        "()V", false);
+            }
+
+            @Override
+            public void visitInsn(int opcode) {
+                if (opcode >= IRETURN && opcode <= RETURN) {
+                    // Run our close outside app handlers and the synthetic catch-all.
+                    // Distinct targets preserve the operand stack of each original return.
+                    Label target = new Label();
+                    returns.add(target);
+                    returnOpcode = opcode;
+                    mv.visitJumpInsn(GOTO, target);
+                } else {
+                    super.visitInsn(opcode);
+                }
             }
 
             @Override
             public void visitMaxs(int maxStack, int maxLocals) {
-                if (traceOpened) {
-                    Label handler = new Label();
-                    visitLabel(traceEnd);
-                    visitTryCatchBlock(traceStart, traceEnd, handler, null);
-                    visitLabel(handler);
-                    visitMethodInsn(INVOKESTATIC, Constants.DEFAULT_TRACE_METHOD_BEAT_CLASS,
-                            Constants.DEFAULT_TRACE_METHOD_BEAT_END,
-                            "()V", false);
-                    throwException();
+                finishProtection();
+                for (Label target : returns) {
+                    mv.visitLabel(target);
+                    emitTraceCall(false);
+                    mv.visitInsn(returnOpcode);
+                }
+                if (hasProtectedCode) {
+                    mv.visitLabel(handler);
+                    emitTraceCall(false);
+                    mv.visitInsn(ATHROW);
                 }
                 super.visitMaxs(maxStack, maxLocals);
             }
+
+            private void emitTraceCall(boolean begin) {
+                Label skip = new Label();
+                if (guardTraceApi) {
+                    mv.visitFieldInsn(GETSTATIC, "android/os/Build$VERSION", "SDK_INT", "I");
+                    mv.visitIntInsn(BIPUSH, TRACE_API_LEVEL);
+                    mv.visitJumpInsn(IF_ICMPLT, skip);
+                }
+                if (begin) {
+                    mv.visitLdcInsn(buildSectionName(className, name, desc));
+                    mv.visitMethodInsn(INVOKESTATIC, Constants.DEFAULT_TRACE_METHOD_BEAT_CLASS,
+                            Constants.DEFAULT_TRACE_METHOD_BEAT_BEGIN, "(Ljava/lang/String;)V", false);
+                } else {
+                    mv.visitMethodInsn(INVOKESTATIC, Constants.DEFAULT_TRACE_METHOD_BEAT_CLASS,
+                            Constants.DEFAULT_TRACE_METHOD_BEAT_END, "()V", false);
+                }
+                if (guardTraceApi) {
+                    mv.visitLabel(skip);
+                }
+            }
         };
+    }
+
+    private static boolean containsUninitializedThis(Object[] values, int count) {
+        for (int i = 0; i < count; i++) {
+            if (Opcodes.UNINITIALIZED_THIS.equals(values[i])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean shouldTraceMethod(int access, String name) {
         if ((access & Opcodes.ACC_ABSTRACT) != 0 || (access & Opcodes.ACC_NATIVE) != 0) {
             return false;
         }
-        if (!traceSyntheticMethods && (access & Opcodes.ACC_SYNTHETIC) != 0) {
-            return false;
+        if ((access & Opcodes.ACC_BRIDGE) != 0) {
+            return traceBridgeMethods;
         }
-        if (!traceBridgeMethods && (access & Opcodes.ACC_BRIDGE) != 0) {
+        if (!traceSyntheticMethods && (access & Opcodes.ACC_SYNTHETIC) != 0) {
             return false;
         }
         if (!traceConstructors && "<init>".equals(name)) {

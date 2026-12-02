@@ -5,7 +5,8 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("io.github.gracker:TraceFix:${TRACEFIX_VERSION_DEBUG}") { changing = true }
+        def localVersion = project.findProperty('TRACEFIX_VERSION_DEBUG') ?: "${TRACEFIX_VERSION}-local"
+        classpath("io.github.gracker:TraceFix:${localVersion}") { changing = true }
     }
 }
 
@@ -14,12 +15,12 @@ apply plugin: 'auto-add-systrace'
 
 android {
     namespace = "com.androidperformance.test"
-    compileSdk = 37
+    compileSdk = TRACEFIX_COMPILE_SDK.toInteger()
 
     defaultConfig {
         applicationId = "com.androidperformance.test.highlocal"
-        minSdk = 23
-        targetSdk = 37
+        minSdk = (findProperty('TRACEFIX_MIN_SDK') ?: '23').toInteger()
+        targetSdk = (findProperty('TRACEFIX_TARGET_SDK') ?: TRACEFIX_COMPILE_SDK).toInteger()
         versionCode = 1
         versionName = "1.0"
     }
@@ -41,4 +42,11 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+}
+
+rootProject.exportFixtureClasses(project)
+
+if (findProject(':fixtureFeature') != null) {
+    android.dynamicFeatures = [':fixtureFeature'] as Set
+    dependencies { implementation project(':fixture-library') }
 }

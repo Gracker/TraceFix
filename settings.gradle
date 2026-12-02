@@ -1,13 +1,19 @@
 rootProject.name = 'TraceFix'
 include ':android-systrace-plugin'
 
-def enableDemos = (gradle.startParameter.projectProperties['TRACEFIX_ENABLE_DEMOS'] ?: 'false').toBoolean()
-def enableRemoteDemos = (gradle.startParameter.projectProperties['TRACEFIX_ENABLE_REMOTE_DEMOS'] ?: 'false').toBoolean()
-if (enableDemos || enableRemoteDemos) {
+def enableDemos = providers.gradleProperty('TRACEFIX_ENABLE_DEMOS').orElse('false').get().toBoolean()
+def enableRemoteDemos = providers.gradleProperty('TRACEFIX_ENABLE_REMOTE_DEMOS').orElse('false').get().toBoolean()
+if (enableDemos) {
     include ':android-systrace-sample-local-debug'
     include ':android-systrace-sample-high-local-debug'
 }
 if (enableRemoteDemos) {
     include ':android-systrace-sample-remote-debug'
     include ':android-systrace-sample-low-remote-debug'
+}
+
+if (providers.gradleProperty('TRACEFIX_VERIFY_MODULES').orElse('false').get().toBoolean()) {
+    include ':fixture-library', ':fixtureFeature'
+    project(':fixture-library').projectDir = file('scripts/fixtures/library')
+    project(':fixtureFeature').projectDir = file('scripts/fixtures/feature')
 }

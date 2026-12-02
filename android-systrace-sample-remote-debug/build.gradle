@@ -19,12 +19,12 @@ apply plugin: 'auto-add-systrace'
 
 android {
     namespace = "com.androidperformance.samplekt"
-    compileSdk = 37
+    compileSdk = TRACEFIX_COMPILE_SDK.toInteger()
 
     defaultConfig {
         applicationId = "com.androidperformance.samplekt"
-        minSdk = 23
-        targetSdk = 37
+        minSdk = (findProperty('TRACEFIX_MIN_SDK') ?: '23').toInteger()
+        targetSdk = (findProperty('TRACEFIX_TARGET_SDK') ?: TRACEFIX_COMPILE_SDK).toInteger()
         versionCode = 1
         versionName = "1.0"
     }
@@ -47,3 +47,5 @@ android {
         abortOnError = false
     }
 }
+
+rootProject.exportFixtureClasses(project)

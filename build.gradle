@@ -1,15 +1,16 @@
+import com.android.build.api.artifact.ScopedArtifact
+import com.android.build.api.variant.ScopedArtifacts
+
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 buildscript {
-    ext.kotlin_version = project.findProperty("TRACEFIX_KOTLIN_VERSION") ?: '2.3.21'
-    ext.gradleVersion = project.findProperty("TRACEFIX_AGP_VERSION") ?: '9.1.1'
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath "com.android.tools.build:gradle:$gradleVersion"
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        classpath "com.android.tools.build:gradle:${TRACEFIX_AGP_VERSION}"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${TRACEFIX_KOTLIN_VERSION}"
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
     }
@@ -24,4 +25,26 @@ allprojects {
 
 tasks.register("clean", Delete) {
     delete layout.buildDirectory
+}
+
+// The compatibility fixtures consume AGP's final project classes, before D8/R8.
+abstract class FixtureClassesJar extends Jar {
+    @Classpath abstract ListProperty<RegularFile> getClassJars()
+    @Classpath abstract ListProperty<Directory> getClassDirectories()
+    @Inject abstract ArchiveOperations getArchives()
+}
+
+ext.exportFixtureClasses = { Project fixture ->
+    fixture.androidComponents.onVariants(fixture.androidComponents.selector().all()) { variant ->
+        def output = fixture.tasks.register("export${variant.name.capitalize()}FixtureClasses", FixtureClassesJar) {
+            archiveFileName = "${variant.name}.jar"
+            destinationDirectory = fixture.layout.buildDirectory.dir("tracefix-fixtures")
+            from(classDirectories)
+            from(classJars.map { jars -> jars.collect { archives.zipTree(it.asFile) } })
+            include '**/*.class'
+            duplicatesStrategy = DuplicatesStrategy.FAIL
+        }
+        variant.artifacts.forScope(ScopedArtifacts.Scope.PROJECT).use(output)
+                .toGet(ScopedArtifact.CLASSES.INSTANCE, { it.classJars }, { it.classDirectories })
+    }
 }
