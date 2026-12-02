@@ -150,6 +150,8 @@ Release 检查使用 SDK 的 `dexdump` 读取最终 APK，确认 R8 之后的 DE
   :android-systrace-sample-remote-debug:assembleRelease
 ```
 
+推送与 `TRACEFIX_VERSION` 一致的版本标签（例如 `v0.2.1`）会触发兼容性矩阵，并把已验证的 Maven 仓库 ZIP 发布到 GitHub Releases。Central 的手动发布工作流使用独立凭据。
+
 ## 发布到 Maven Central
 
 维护者可以在 GitHub Actions 里打开 `Publish TraceFix` workflow，选择包含已验证发布提交的分支并手动运行。先配置这些 repository secrets：

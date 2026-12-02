@@ -1,6 +1,7 @@
 name: Android 17 Compatibility CI
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [ main, master ]
@@ -63,3 +64,11 @@ jobs:
           GRADLE_BIN: ${{ matrix.gradle && 'gradle' || './gradlew' }}
           COMPILE_SDK: ${{ matrix.sdk }}
         run: ./scripts/verify-compatibility.sh
+
+      - name: Save the verified Maven repository
+        if: matrix.gradle == ''
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: tracefix-maven-repository
+          path: build/tracefix-remote-repo/
+          if-no-files-found: error

@@ -1,0 +1,49 @@
+name: GitHub Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/gradle.yml
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7.0.0
+        with:
+          name: tracefix-maven-repository
+          path: ${{ runner.temp }}/repo
+
+      - name: Publish the verified repository ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^TRACEFIX_VERSION=//p' gradle.properties | tr -d '\r')
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          archive="$RUNNER_TEMP/TraceFix-$version-maven-repo.zip"
+          (
+            cd "$RUNNER_TEMP/repo"
+            jar="io/github/gracker/TraceFix/$version/TraceFix-$version.jar"
+            test -s "$jar"
+            test "$(sha256sum "$jar" | cut -d' ' -f1)" = "$(cat "$jar.sha256")"
+            zip -q -r "$archive" io
+          )
+          awk -v version="$version" '/^## / { show = ($2 == version) } show' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          echo >> "$RUNNER_TEMP/notes.md"
+          echo 'Unzip the Maven repository asset and add the directory containing io/ to buildscript.repositories. See the README for the Gradle example.' >> "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "$archive" --verify-tag \
+            --title "TraceFix $version" --notes-file "$RUNNER_TEMP/notes.md"

@@ -150,6 +150,8 @@ Remote demo modules can be built manually with:
   :android-systrace-sample-remote-debug:assembleRelease
 ```
 
+A version tag matching `TRACEFIX_VERSION` (for example `v0.2.1`) runs the compatibility matrix and publishes its verified repository ZIP on GitHub Releases. The manual Central workflow uses its own credentials.
+
 ## Publish To Maven Central
 
 Maintainers can publish from GitHub Actions by opening the `Publish TraceFix` workflow and running it on the verified release commit’s branch. Configure these repository secrets first:
